@@ -5,5 +5,6 @@
 | 网页 | 内容 |
 |---|---|
 | [roof-framing](roof-framing/) | 房屋框架3D图解：7个视图、67种构件，单击构件显示中英文名称和用途 |
+| [tra-timeline](tra-timeline/) | 木工职评路径测算：TRA Job Ready Program各阶段时间和费用，按每周工时算最早终评日期 |
 
 新增网页：建一个文件夹放`index.html`，再在上表和根目录`index.html`里各加一行。

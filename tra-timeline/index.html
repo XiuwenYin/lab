@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>木工职评路径测算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#e2e2e2,#2c2c2c);--tape:#f5c400;--tapeInk:#141414;--grey:light-dark(#d6d6d6,#3a3a3a);--teal:light-dark(#1d9e75,#5dcaa5);--purple:light-dark(#7f77dd,#a59ef0);--panel:light-dark(#f5f5f2,#1c1c1c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Barlow","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Barlow Condensed","PingFang SC","Microsoft YaHei",sans-serif;font-weight:600}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 6px}
+h2{font-size:22px;margin:0 0 12px}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+.sub{color:var(--mute);margin:0 0 24px;font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.ctl{margin:0 0 16px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-bottom:6px}
+.ctl label b{color:var(--ink);font-weight:500}
+input[type=range]{width:100%;accent-color:var(--tape);height:28px}
+input[type=date]{width:100%;font:16px inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:0 0 10px;cursor:pointer}
+.chk input{width:18px;height:18px;margin-top:2px;accent-color:#141414}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 18px}
+button{font:14px inherit;padding:9px 14px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--tape);outline-offset:2px}
+.result{background:var(--tape);color:var(--tapeInk);border-radius:10px;padding:20px 22px;margin-bottom:20px}
+.result .lbl{font-size:14px}
+.big{font-size:clamp(40px,7vw,60px);line-height:1;margin:4px 0}
+.result .meta{font-size:14px}
+.tape{position:relative;height:150px;margin:8px 0 4px}
+.tape svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:6px 0 20px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.ms{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ms .d{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ms .n{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.err{color:#c62828;font-size:14px;min-height:0;margin:0 0 10px}
+.fees{background:var(--panel);border-radius:10px;padding:16px 18px;margin-top:20px;font-size:14px}
+.fees div{display:flex;justify-content:space-between;padding:3px 0}
+.foot{font-size:13px;color:var(--mute);margin-top:28px;line-height:1.7}
+.foot a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Cert III 木工 + TRA 职评路径测算</h1>
+<p class="sub">Carpenter 331212 · Job Ready Program（PSA → JRE → JRWA → JRFA）。拖动工时，看最早何时能拿到终评结果。</p>
+
+<div class="grid">
+<section>
+<div class="ctl"><label for="grad">毕业日期</label><input type="date" id="grad" value="2027-09-27"></div>
+<div class="ctl"><label for="psa">PSA 处理时间 <b id="psaV"></b></label><input type="range" id="psa" min="4" max="24" step="1" value="12"><div style="font-size:13px;color:var(--mute);margin-top:2px">TRA 官方平均 12 周（2026 年 7 月数据），从材料交齐起算，部分申请会更久</div></div>
+<div class="ctl"><label for="gap">毕业后多久开始全职木工 <b id="gapV"></b></label><input type="range" id="gap" min="0" max="26" step="1" value="0"></div>
+<div class="ctl"><label for="hb">毕业前 每周工时 <b id="hbV"></b></label><input type="range" id="hb" min="0" max="60" step="1" value="24"></div>
+<div class="ctl"><label for="ha">毕业后 每周工时 <b id="haV"></b></label><input type="range" id="ha" min="0" max="60" step="1" value="38"></div>
+<div class="presets">
+<button data-h="24">3 天 × 8h</button><button data-h="38">全职 38h</button><button data-h="40">5 天 × 8h</button><button data-h="48">6 天 × 8h</button>
+</div>
+<label class="chk"><input type="checkbox" id="sync"><span>毕业前、毕业后工时同步修改</span></label>
+<label class="chk"><input type="checkbox" id="pre"><span>毕业前的工作可计入 JRE 前 3 个月回溯（TRA 未明确，需书面确认）</span></label>
+<label class="chk"><input type="checkbox" id="proc" checked><span>计入现场评估处理时间：转介 RTO ≤8 周 + 出结果约 11 周</span></label>
+<div class="ctl"><label for="rto">RTO 约评估时间（官方未公布） <b id="rtoV"></b></label><input type="range" id="rto" min="0" max="12" step="1" value="2"></div>
+<button id="reset">恢复默认</button>
+</section>
+
+<section>
+<div class="err" id="err"></div>
+<div class="result">
+<div class="lbl">最早可申请终评（JRFA）</div>
+<div class="big" id="final">-</div>
+<div class="meta" id="meta"></div>
+</div>
+<div class="tape"><svg id="svg" role="img" aria-label="路径时间轴"></svg></div>
+<div class="legend"><span><i style="background:var(--grey)"></i>不计入 JRP 工时</span><span><i style="background:var(--teal)"></i>计入 JRP 工时</span><span><i style="background:var(--purple)"></i>TRA / RTO 处理</span></div>
+<div id="list"></div>
+<button id="copy" style="margin-top:14px">复制时间表</button>
+<div class="fees">
+<div><span>PSA</span><span>$130</span></div>
+<div><span>JRE</span><span>$490</span></div>
+<div><span>JRWA（现场评估）</span><span>$2,845</span></div>
+<div><span>JRFA（终评）</span><span>$75</span></div>
+<div style="border-top:1px solid var(--line);margin-top:4px;padding-top:7px;font-weight:500"><span>TRA 费用合计</span><span>$3,540</span></div>
+</div>
+</section>
+</div>
+
+<div class="foot">
+<div style="color:var(--ink);font-weight:500;margin-bottom:4px">缩写说明</div>
+<b>TRA</b>（Trades Recognition Australia）：澳洲技工职业评估机构，负责木工等技工类职评。<br>
+<b>PSA</b>（Provisional Skills Assessment）：临时职业评估，只审核学历（CRICOS 注册的 RTO 颁发、在澳洲读完），是进入 JRP 的前提。<br>
+<b>JRP</b>（Job Ready Program）：给澳洲毕业国际学生的职评项目，分 JRE、JRWA、JRFA 三步。<br>
+<b>JRE</b>（Job Ready Employment）：工作期，登记雇主后开始计工时。<br>
+<b>JRWA</b>（Job Ready Workplace Assessment）：现场评估。你向 TRA 申请 → TRA 转介给它认可的 RTO（≤8 周）→ RTO 约你和雇主的时间，派评估员到工地看你干活 → RTO 把结果交给 TRA → 约 11 周后 TRA 通知你结果。<br>
+<b>JRFA</b>（Job Ready Final Assessment）：终评，书面审核工时和材料，无人到场，通过后拿到职评正面结果。<br>
+<b>RTO</b>（Registered Training Organisation）：注册培训机构，例如 TAFE 或私立学院；既颁发 Cert III，也受 TRA 委托做现场评估。<br>
+<b>CRICOS</b>：面向国际学生的院校和课程注册名录。<br><br>
+规则依据（TRA 官网）：全职 = 平均每周 38 小时；JRE 起至少 6 个月全职等量工作后才可现场评估；终评需从 JRE 开始日起至少 12 个月、1725 小时带薪工作；可申报申请 JRE 前紧挨着的不间断带薪工作最多 3 个月；PSA 平均 12 周（2026 年 7 月），从材料齐全起算。863 小时（6 个月门槛）为中介 Questra 的说法，即 1725 的一半。<br>
+本页为估算，按连续不间断工作计算，不构成移民建议；以 TRA 与注册移民代理的意见为准。<br>
+<a href="https://www.tradesrecognitionaustralia.gov.au/programs-job-ready-program/guidelines">TRA JRP Guidelines</a> · <a href="https://www.tradesrecognitionaustralia.gov.au/node/377">PSA 处理时间</a> · <a href="https://www.tradesrecognitionaustralia.gov.au/node/462">JRP 处理时间</a>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DAY=864e5;
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const addM=(d,m)=>new Date(d.getFullYear(),d.getMonth()+m,d.getDate());
+const mx=(...a)=>new Date(Math.max(...a.map(x=>+x)));
+const fmt=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'-';
+const IDS=['grad','psa','gap','hb','ha','rto','sync','pre','proc'];
+const DEF={grad:'2027-09-27',psa:12,gap:0,hb:24,ha:38,rto:2,sync:false,pre:false,proc:true};
+const KEY='carp-tra-v1';
+let last=[];
+
+function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}apply(Object.assign({},DEF,s||{}))}
+function apply(o){IDS.forEach(k=>{const e=$(k);if(e.type==='checkbox')e.checked=!!o[k];else e.value=o[k]})}
+function save(){const o={};IDS.forEach(k=>{const e=$(k);o[k]=e.type==='checkbox'?e.checked:e.value});try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+
+function reach(start,workStart,grad,hb,ha,target){
+  let h=0,d=new Date(start);
+  for(let i=0;i<3000;i++){
+    const rate=d<grad?hb:(d<workStart?0:ha);
+    h+=rate/7;if(h>=target-1e-9)return d;d=addD(d,1)
+  }
+  return null
+}
+
+function calc(){
+  const gv=$('grad').value,psa=+$('psa').value,gap=+$('gap').value,hb=+$('hb').value,ha=+$('ha').value,rto=+$('rto').value,pre=$('pre').checked,proc=$('proc').checked;
+  $('psaV').textContent=psa+' 周';$('gapV').textContent=gap?gap+' 周':'立刻';$('hbV').textContent=hb+' 小时';$('haV').textContent=ha+' 小时';$('rtoV').textContent=rto+' 周';
+  $('rto').disabled=!proc;
+  $('err').textContent='';
+  save();
+  if(!gv){$('err').textContent='先填写毕业日期';return}
+  if(ha<1){$('err').textContent='毕业后每周工时要大于 0，JRP 才能开始计时';$('final').textContent='-';$('list').innerHTML='';$('svg').innerHTML='';return}
+  const grad=pd(gv),workStart=addD(grad,gap*7),jreApply=addD(grad,psa*7),back=addD(jreApply,-91);
+  let start;
+  if(pre&&hb>0&&gap===0)start=back;
+  else start=mx(back,workStart);
+  if(workStart>jreApply)start=workStart;
+  const hbUse=pre?hb:0;
+  const d863=reach(start,workStart,grad,hbUse,ha,863),d1725=reach(start,workStart,grad,hbUse,ha,1725);
+  const wa=mx(addM(start,6),d863);
+  const waRef=proc?addD(wa,56):wa,waDay=proc?addD(waRef,rto*7):wa,waDone=proc?addD(waDay,77):wa;
+  const fa=mx(addM(start,12),d1725,waDone);
+  const months=Math.round((fa-today)/DAY/30.44);
+  $('final').textContent=fmt(fa);
+  $('meta').textContent='距今约 '+months+' 个月 · 毕业后每周 '+ha+' 小时 = 全职 '+Math.round(ha/38*100)+'%';
+  const bind=[[+addM(start,12),'12 个月最低期限'],[+d1725,'1725 小时'],[+waDone,'现场评估结果']].sort((a,b)=>b[0]-a[0])[0][1];
+  last=[
+    ['今天',today,''],
+    ['毕业，当天交 PSA',grad,'材料一次交齐：毕业证、成绩单、护照、签证'],
+    ...(gap?[['开始全职木工',workStart,'毕业后的空档不计时']]:[]),
+    ['PSA 出结果，申请 JRE',jreApply,'JRE 申请费 $490'],
+    ['JRE 计时开始（含回溯）',start,pre&&hb>0&&gap===0?'按"毕业前工作可回溯"计算':'最多回溯 3 个月，且不早于开始全职'],
+    ['满 863 小时',d863,''],
+    ['可申请现场评估 JRWA',wa,'需满 6 个月且约 863 小时，费用 $2,845'],
+    ...(proc?[['转介到 RTO',waRef,'TRA 8 周内确认'],['评估员到工地',waDay,'RTO 约时间为估计值'],['现场评估结果',waDone,'评估后约 11 周 TRA 联系']]:[]),
+    ['满 1725 小时',d1725,''],
+    ['最早可申请终评 JRFA',fa,'卡在：'+bind]
+  ];
+  $('list').innerHTML=last.map(([k,d,n])=>'<div class="ms"><span>'+k+'</span><span class="d">'+fmt(d)+'</span>'+(n?'<span class="n">'+n+'</span>':'')+'</div>').join('');
+  draw(today,grad,workStart,jreApply,start,wa,waDone,fa,proc)
+}
+
+function draw(t0,grad,ws,jre,start,wa,waDone,fa,proc){
+  const s=$('svg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const t1=addM(fa,2),span=t1-t0,x=d=>Math.max(0,Math.min(W,(d-t0)/span*W));
+  const narrow=W<520;
+  let g='<rect x="0" y="0" width="'+W+'" height="46" rx="6" fill="#f5c400"/>';
+  let m=new Date(t0.getFullYear(),t0.getMonth()+1,1);
+  while(m<t1){const X=x(m),yr=m.getMonth()===0;g+='<line x1="'+X+'" y1="0" x2="'+X+'" y2="'+(yr?28:14)+'" stroke="#141414" stroke-width="'+(yr?1.6:1)+'"/>';
+    if(yr)g+='<text x="'+(X+4)+'" y="40" font-size="13" font-weight="600" fill="#141414" font-family="Barlow Condensed,sans-serif">'+m.getFullYear()+'</text>';
+    m=new Date(m.getFullYear(),m.getMonth()+1,1)}
+  const segs=[[t0,grad,'var(--grey)','在读'],[grad,jre,'var(--grey)','等 PSA'],[start,wa,'var(--teal)','JRE 6 个月'],...(proc?[[wa,waDone,'var(--purple)','评估处理']]:[]),[proc?waDone:wa,fa,'var(--teal)','至终评']];
+  const rowY=[58,58,92,92,92];
+  segs.forEach(([a,b,c,l],i)=>{const X=x(a),w=Math.max(x(b)-X,2),y=i<2?58:(i===3&&proc?126:92);
+    g+='<rect x="'+X+'" y="'+y+'" width="'+w+'" height="24" rx="4" fill="'+c+'"/>';
+    if(w>(narrow?44:60))g+='<text x="'+(X+6)+'" y="'+(y+16)+'" font-size="12" fill="'+(c==='var(--grey)'?'var(--ink)':'#fff')+'">'+l+'</text>'});
+  const fx=x(fa);g+='<line x1="'+fx+'" y1="0" x2="'+fx+'" y2="'+H+'" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 3"/>';
+  s.setAttribute('viewBox','0 0 '+W+' '+H);s.innerHTML=g
+}
+
+IDS.forEach(k=>{const e=$(k);e.addEventListener('input',onIn);e.addEventListener('change',onIn)});
+function onIn(ev){const id=ev.target.id;if($('sync').checked&&(id==='hb'||id==='ha')){$(id==='hb'?'ha':'hb').value=ev.target.value}calc()}
+document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{$('ha').value=b.dataset.h;if($('sync').checked)$('hb').value=b.dataset.h;calc()}));
+$('reset').addEventListener('click',()=>{apply(DEF);calc()});
+$('copy').addEventListener('click',async()=>{const t=last.map(([k,d,n])=>fmt(d)+'  '+k+(n?'（'+n+'）':'')).join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='已复制'}catch(e){$('copy').textContent='复制失败'}setTimeout(()=>$('copy').textContent='复制时间表',1500)});
+const ro=new ResizeObserver(()=>calc());ro.observe($('svg'));
+load();calc();
+}
+</script>
+</body>
+</html>

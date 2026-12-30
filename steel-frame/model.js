@@ -5,12 +5,24 @@ const boxOf=l=>[0,1,2].map(i=>Math.min(...l.map(m=>m.lo[i]))).concat([0,1,2].map
 // 连续的一段杆件长度和料单一致就算同一件，长度允许差1 mm
 const fits=(l,cut)=>{const c=Object.entries(cut).map(([k,v])=>[+k,v]);for(const m of l){const q=c.filter(a=>a[1]>0&&near(a[0],m.len,1)).sort((a,b)=>Math.abs(a[0]-m.len)-Math.abs(b[0]-m.len))[0];if(!q)return false;q[1]--}return c.every(a=>!a[1])};
 const cutOf=p=>{const c={};for(const k in p.cut)c[k]=p.cut[k]/p.q;return c};
-export function build(ifc,plan){
+// 别的软件导出的IFC：有装配件按装配件归，没有就一个构件一件。名字能和图纸编号对上就用编号
+const clean=s=>String(s).replace(/[<>&"'#]/g,' ').replace(/\s+/g,' ').trim();
+const KW=[[/truss|rafter|屋架/i,'truss'],[/stair|楼梯/i,'stair'],[/joist|bearer|搁栅/i,'joist'],[/wall|panel|frame|墙/i,'wall']];
+// 斜放的三角网，外框是空的，不能拿来判断贴着没有
+const boxy=m=>{let t=0,s=0;for(const f of m.f){const[a,b,c]=f.map(i=>m.v[i]),u=b.map((v,i)=>v-a[i]),w=c.map((v,i)=>v-a[i]),n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...n);t+=l;if(Math.max(...n.map(Math.abs))>l*.999)s+=l}return s>t*.6};
+function generic(ms,pages){const G=new Map();for(const m of ms){if(!m.axis)m.bad=!boxy(m);const k=m.g?.id||m.id;if(!G.has(k))G.set(k,[]);G.get(k).push(m)}
+ const by=new Map();for(const l of G.values()){const m=l[0],g=m.g||{},own=[g.n,g.tag,m.d,g.o].map(clean).filter(Boolean),tok=own.flatMap(s=>s.split(/[\s:,/_]+/)),pg=tok.find(t=>pages[t]);let n=pg||own.find(s=>/^[A-Z]{1,3}-?\d{1,4}$/.test(s));
+   if(!n){n=own[0]||m.e;const q=n.split(':');if(q.length>1&&/^\d+$/.test(q.at(-1)))q.pop();n=q.at(-1).trim()||m.e}n=n.slice(0,40);if(n[0]==='?')n='_'+n;
+   const b=boxOf(l),d=[b[3]-b[0],b[4]-b[1],b[5]-b[2]],th=Math.min(d[0],d[2]),len=Math.max(d[0],d[2]),T=g.t||m.e;
+   const k=m.k?m.k:T.startsWith('WALL')?'wall':/^STAIR|RAIL/.test(T)?'stair':KW.find(q=>q[0].test(own.join(' ')))?.[1]||(l.length===1&&/^COLUMN/.test(m.e)||(d[1]>1500&&len<500)?'col':l.length>2&&d[1]>1200&&th<400?'wall':/^(BEAM|MEMBER)/.test(m.e)||(len>1000&&th<400&&d[1]<900)?'joist':'other');
+   if(!by.has(n))by.set(n,[]);by.get(n).push({l,k,b})}
+ const out=[];for(const[n,a]of by){a.sort((p,q)=>Math.abs(p.b[1]-q.b[1])>50?p.b[1]-q.b[1]:Math.abs(p.b[2]-q.b[2])>5?p.b[2]-q.b[2]:p.b[0]-q.b[0]);a.forEach((x,i)=>out.push({n:a.length>1?n+'#'+(i+1):n,l:x.l,k0:x.k,x:x.l[0].x}))}return out}
+export function build(ifc,plan){const fc=ifc.app==='FRAMECAD';
  const pages={},P=plan||[];P.forEach(p=>{if(p.mark&&!pages[p.mark])pages[p.mark]=p});
  const named={},loose=[],cols=[];
- for(const m of ifc.members){const a=m.d.match(/^([A-Z][A-Za-z]{0,2}\d+)(?:-|$)/);
+ for(const m of fc?ifc.members:[]){const a=m.d.match(/^([A-Z][A-Za-z]{0,2}\d+)(?:-|$)/);
   if(/^SHS|^RHS|^\d*\s*UB|^PFC/i.test(m.d)||(!m.c&&/Column/i.test(m.n)))cols.push(m);else if(a)(named[a[1]]=named[a[1]]||[]).push(m);else if(m.c)loose.push(m)}
- const parts=[];const add=(n,l)=>parts.push({n,l});
+ const parts=fc?[]:generic(ifc.members,pages);const add=(n,l)=>parts.push({n,l});
  for(const n in named){const l=named[n],p=pages[n],k=p&&p.q>1?l.length/p.q:0;if(k&&Number.isInteger(k))for(let i=0;i<p.q;i++)add(n+'#'+(i+1),l.slice(i*k,i*k+k));else add(n,l)}
  // 没写编号的：桁架和楼梯板。按文件里的先后切段，和每张单件图的料单对
  const T=Object.values(pages).filter(p=>!named[p.mark]&&p.cut&&Object.keys(p.cut).length).map(p=>({p,c:cutOf(p),k:Math.round(sum(p.cut)/p.q)})).sort((a,b)=>b.k-a.k),hit=[];let un=[];
@@ -21,13 +33,13 @@ export function build(ifc,plan){
  // 还认不出的，挨着的归到一起，标成“？”
  while(un.length){const g=[un.shift()];for(let i=0;i<g.length;i++)un=un.filter(m=>{const t=[0,1,2].every(a=>m.lo[a]<=g[i].hi[a]+3&&m.hi[a]>=g[i].lo[a]-3);if(t)g.push(m);return!t});add('?'+(parts.filter(p=>p.n[0]==='?').length+1),g)}
  const post=cols.filter(m=>m.hi[1]-m.lo[1]>1000),pc={};post.sort((a,b)=>a.lo[2]-b.lo[2]||a.lo[0]-b.lo[0]).forEach((m,i)=>add('SHS#'+(i+1),[m]));
- for(const p of parts){const b=base(p.n);p.page=pages[b]||null;p.kind=/^SHS/.test(b)?'col':b[0]==='?'?'other':/^J/.test(b)?'joist':/^Tr/.test(b)?'truss':p.page?({FLOOR:'joist',TRUSS:'truss',STAIRS:'stair'}[p.page.sheet]||(/^C/.test(b)?'stair':'wall')):/^W/.test(b)?'wall':'stair';p.b=boxOf(p.l)}
+ for(const p of parts){const b=base(p.n);p.page=pages[b]||null;p.kind=p.k0?p.k0:/^SHS/.test(b)?'col':b[0]==='?'?'other':/^J/.test(b)?'joist':/^Tr/.test(b)?'truss':p.page?({FLOOR:'joist',TRUSS:'truss',STAIRS:'stair'}[p.page.sheet]||(/^C/.test(b)?'stair':'wall')):/^W/.test(b)?'wall':'stair';p.b=boxOf(p.l)}
  for(const m of cols)if(!post.includes(m)){const q=post.map((c,i)=>[Math.hypot(mid(c,0)-mid(m,0),mid(c,2)-mid(m,2)),i]).sort((a,b)=>a[0]-b[0])[0];if(q&&q[0]<600)parts.find(p=>p.n==='SHS#'+(q[1]+1)).l.push(m)}
  // 立放的大梁：导出时常是躺着的，转回竖直
- for(const p of parts)if(p.kind==='wall')for(const m of p.l)if(m.t==='BEAM'&&m.c){const a=p.b,ns=(p.l.filter(x=>x.t!=='BEAM'));if(!ns.length)continue;const w=boxOf(ns),i=w[3]-w[0]>w[5]-w[2]?2:0,H=m.hi[i]-m.lo[i],th=w[i+3]-w[i];if(H>th+30){const c=(m.lo[i]+m.hi[i])/2,y=(m.lo[1]+m.hi[1])/2,cw=(w[i]+w[i+3])/2,near0=Math.abs(m.lo[i]-w[i])<Math.abs(m.hi[i]-w[i+3]);m.v=m.v.map(v=>{const q=[...v];q[i]=cw+(v[1]-y);q[1]=m.lo[1]+(v[i]-m.lo[i]);return q});m.lo=[0,1,2].map(k=>Math.min(...m.v.map(v=>v[k])));m.hi=[0,1,2].map(k=>Math.max(...m.v.map(v=>v[k])));p.b=boxOf(p.l)}}
+ if(fc)for(const p of parts)if(p.kind==='wall')for(const m of p.l)if(m.t==='BEAM'&&m.c){const a=p.b,ns=(p.l.filter(x=>x.t!=='BEAM'));if(!ns.length)continue;const w=boxOf(ns),i=w[3]-w[0]>w[5]-w[2]?2:0,H=m.hi[i]-m.lo[i],th=w[i+3]-w[i];if(H>th+30){const c=(m.lo[i]+m.hi[i])/2,y=(m.lo[1]+m.hi[1])/2,cw=(w[i]+w[i+3])/2,near0=Math.abs(m.lo[i]-w[i])<Math.abs(m.hi[i]-w[i+3]);m.v=m.v.map(v=>{const q=[...v];q[i]=cw+(v[1]-y);q[1]=m.lo[1]+(v[i]-m.lo[i]);return q});m.lo=[0,1,2].map(k=>Math.min(...m.v.map(v=>v[k])));m.hi=[0,1,2].map(k=>Math.max(...m.v.map(v=>v[k])));p.b=boxOf(p.l)}}
  // 分栋：平面上离得远的算另一栋，各自从0起算坐标
  const f=parts.map((_,i)=>i),find=i=>f[i]===i?i:f[i]=find(f[i]);
- for(let i=0;i<parts.length;i++)for(let j=0;j<i;j++){const a=parts[i].b,b=parts[j].b;if(Math.max(a[0],b[0])-Math.min(a[3],b[3])<1200&&Math.max(a[2],b[2])-Math.min(a[5],b[5])<1200)f[find(i)]=find(j)}
+ for(let i=0;i<parts.length;i++)for(let j=0;j<i;j++){const a=parts[i].b,b=parts[j].b;if(!fc||Math.max(a[0],b[0])-Math.min(a[3],b[3])<1200&&Math.max(a[2],b[2])-Math.min(a[5],b[5])<1200)f[find(i)]=find(j)}
  const g={};parts.forEach((p,i)=>(g[find(i)]=g[find(i)]||[]).push(p));const blds=Object.values(g).sort((a,b)=>b.length-a.length);
  // 布置图：每个编号在哪一页、属于哪个标题
  const where={};for(const p of P)if(p.labels&&p.titles)for(const[n,x,y,w,h]of p.labels){if(where[n])continue;const t=p.titles.filter(t=>/FRAME|TRUSS/.test(t[0])&&!/BRACING/.test(t[0]));if(t.length)where[n]={p:p.n,t:t.sort((a,b)=>Math.abs(a[1]-x)-Math.abs(b[1]-x))[0][0]}}
@@ -37,19 +49,20 @@ export function build(ifc,plan){
   // 整块平移到从0开始，y不动
   for(const p of l){for(const m of p.l){m.v=m.v.map(v=>[v[0]-a[0],v[1],v[2]-a[2]]);m.lo=[m.lo[0]-a[0],m.lo[1],m.lo[2]-a[2]];m.hi=[m.hi[0]-a[0],m.hi[1],m.hi[2]-a[2]]}p.b=boxOf(p.kind==='col'?p.l.slice(0,1):p.l);p.bd=i}
   return{gar,W:a[3]-a[0],D:a[5]-a[2],H:a[4]}});
- for(const p of parts){const q=p.page,b=p.b;p.up=p.kind==='truss'||(p.kind!=='joist'&&b[1]>=lim);p.lay=where[base(p.n)]?.p||0;p.kg=q?.kg||0;
+ for(const p of parts){const q=p.page,b=p.b;p.up=!fc?false:p.kind==='truss'||(p.kind!=='joist'&&b[1]>=lim);p.lay=p.x?.pg||where[base(p.n)]?.p||0;p.kg=q?.kg||0;
   p.o=b[3]-b[0]>=b[5]-b[2]?0:2;
   if(p.kind==='wall'&&q){p.dir=q.dir||'';if(p.dir)p.o=/[NS]-/.test(p.dir)?2:0;p.L=q.L;p.h=q.h;if(near(b[1]+q.h,b[4],6))b[4]=b[1]+q.h;if(near(b[1],Math.round(b[1]),1))b[1]=Math.round(b[1])}
-  else{p.dir=p.kind==='joist'||p.kind==='truss'?(p.o===0?'W-E':'N-S'):q?.dir||'';p.L=Math.round(b[p.o+3]-b[p.o]);p.h=p.kind==='joist'&&q?345:Math.round(b[4]-b[1])}
+  else{p.dir=p.kind==='joist'||p.kind==='truss'?(p.o===0?'W-E':'N-S'):q?.dir||'';p.L=Math.round(b[p.o+3]-b[p.o]);p.h=p.kind==='joist'&&q&&fc?345:Math.round(b[4]-b[1])}
   if(p.kind==='joist'){const ch=p.l.filter(m=>m.hi[1]-m.lo[1]<60&&m.len>300);if(ch.length){b[1]=Math.min(...ch.map(m=>m.lo[1]));b[4]=Math.max(...ch.map(m=>m.hi[1]))}p.h=Math.round(b[4]-b[1])}
+  if(p.x?.beam)p.L=p.x.beam.len;
   p.rev=p.dir==='S-N'||p.dir==='E-W';
-  p.al=p.l.filter(m=>!m.axis||(Math.max(...m.axis.map(Math.abs))>.9995&&(!m.open||Math.max(...m.open.map(Math.abs))>.9995)));
+  p.al=p.l.filter(m=>!m.axis?!m.bad:(Math.max(...m.axis.map(Math.abs))>.9995&&(!m.open||Math.max(...m.open.map(Math.abs))>.9995)));
   if(q&&q.cut){const c=cutOf(q),miss=[];for(const m of p.l.filter(m=>m.t!=='BEAM')){const k=Object.keys(c).filter(k=>c[k]>0&&near(+k,m.len,1))[0];if(k)c[k]--;else miss.push(m.len)}if(miss.length<p.l.length/3){p.ok=!miss.length;p.miss=miss}}}
  parts.sort((a,b)=>{const A=base(a.n),C=base(b.n);return A===C?a.n.localeCompare(b.n,'en',{numeric:true}):A.localeCompare(C,'en',{numeric:true})});
  const cnt={};parts.forEach(p=>{const k=base(p.n);cnt[k]=(cnt[k]||0)+1;p.i=0});
- const K=relate(parts);return{parts,cnt,B,K,P,un:parts.filter(p=>p.kind==='other').length,project:ifc.project}}
+ const K=relate(parts);return{parts,cnt,B,K,P,fc,src:ifc.src||'',q:ifc.q,un:parts.filter(p=>p.kind==='other').length,project:ifc.project}}
 // 相邻关系：[甲序号,乙序号,法向轴,间隙,乙在哪侧,接触范围,[[轴,低0高1,乙减甲]]]
-function relate(ps){const out=[],isT=p=>p.kind==='joist'||p.kind==='truss';
+function relate(ps){const out=[],isT=p=>p.kind==='joist'||p.kind==='truss';ps=ps.map(p=>p.kind==='rafter'?{...p,bd:-1-Math.random()}:p);
  for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){const A=ps[i],B=ps[j];if(A.bd!==B.bd||(isT(A)&&A.kind===B.kind))continue;let far=false;for(let x=0;x<3;x++)if(Math.max(A.b[x],B.b[x])-Math.min(A.b[x+3],B.b[x+3])>80)far=true;if(far)continue;
   const H=[[],[],[]];for(const m of A.al)for(const n of B.al){const ov=[0,1,2].map(x=>Math.min(m.hi[x],n.hi[x])-Math.max(m.lo[x],n.lo[x]));if(Math.min(...ov)<-30)continue;for(let x=0;x<3;x++){const y=(x+1)%3,z=(x+2)%3;if(ov[y]>12&&ov[z]>12&&ov[x]>-30&&ov[x]<8)H[x].push([-ov[x],ov[y]*ov[z],m,n])}}
   for(let x=0;x<3;x++){if(!H[x].length)continue;const g0=Math.min(...H[x].map(h=>h[0])),h=H[x].filter(q=>q[0]<g0+8);if(h.reduce((a,q)=>a+q[1],0)<1500)continue;

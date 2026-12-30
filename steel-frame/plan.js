@@ -1,4 +1,4 @@
-import{readLines}from'./lines.js';import{readGlyphs}from'./glyphs.js';import{kindOf}from'./backbone.js';
+import{readLines}from'./lines.js';import{readGlyphs,readDiag}from'./glyphs.js';import{kindOf}from'./backbone.js';
 // 从图纸PDF里读：每页编号、单件图的尺寸、重量、数量、方向、相接、料单、现场说明，以及布置图上每个编号的位置
 // pdf.js常在大写字母后多出空格（“R equired”“S -N”），匹配一律用去掉空格的文字k
 const MARK=/Markas([A-Z][A-Za-z]{0,2})(\d+)/,NAME=/^(W|J|C|S|BH|Tr)\s?(\d{1,3})$/,fix=s=>s.replace(/([A-Z]) (?=[a-z-])/g,'$1');
@@ -7,7 +7,7 @@ const TITLE=/(LAYOUTS?|PLANS?|ELEVATIONS?|DETAILS?|SECTIONS?|SETOUT|SCHEDULE)$/i
 export async function readPage(page,n,X){const vp=page.getViewport({scale:1}),tc=await page.getTextContent(),it=[];
  for(const i of tc.items){const s=i.str.trim();if(!s)continue;const m=i.transform,p=vp.convertToViewportPoint(m[4],m[5]),h=Math.hypot(m[2],m[3]),vt=Math.abs(m[1])>Math.abs(m[0]),w=i.width;it.push({s,x:p[0],y:p[1],w:vt?h:w,h:vt?w:h,vt})}
  // 几乎没有文字的页：字可能是画出来的，从图形里认
- let bb='',scan=0;if(it.length<30&&X){const L=await readLines(page);if(L.F.length>800){const g=readGlyphs(L.F,'0,0,0').map(i=>({...i,s:/^[A-Z]{0,3}[\d ]+$/.test(i.s)?i.s.replace(/ /g,''):i.s}));bb=kindOf(g);if(bb)X[n]={L,it:g};it.push(...g)}else if(L.S.length<50&&!it.length)scan=1}
+ let bb='',scan=0;if(it.length<30&&X){const L=await readLines(page);if(L.F.length>800){const g=readGlyphs(L.F,'0,0,0').map(i=>({...i,s:/^[A-Z]{0,3}[\d ]+$/.test(i.s)?i.s.replace(/ /g,''):i.s}));bb=kindOf(g);if(bb)X[n]={L,it:g};if(bb==='rafter'){X[n].dg=readDiag(L.F,'0,0,0');X[n].hip=readGlyphs(L.F,'255,0,0',30).filter(i=>/^00\d$/.test(i.s)).map(i=>({...i}))}it.push(...g)}else if(L.S.length<50&&!it.length)scan=1}
  const r=parsePage(it,n,vp.width,vp.height);if(bb)r.bb=bb;if(scan)r.scan=1;return r}
 export function parsePage(it,n,W,H){
  // 同一行挨得近的字拼起来，“J” “10”这种被拆开的编号也能认出

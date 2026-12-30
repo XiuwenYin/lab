@@ -14,7 +14,7 @@ const box=(a,b)=>{const v=[];for(const y of[a[1],b[1]])for(const[x,z]of[[a[0],a[
 const bar=(A,B,w,y0,y1)=>{const l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,n=[-(B[1]-A[1])/l*w/2,(B[0]-A[0])/l*w/2],q=[[A[0]+n[0],A[1]+n[1]],[B[0]+n[0],B[1]+n[1]],[B[0]-n[0],B[1]-n[1]],[A[0]-n[0],A[1]-n[1]]],r=box([0,y0,0],[1,y1,1]);r.v=[y0,y1].flatMap(y=>q.map(p=>[p[0],y,p[1]]));return r};
 // X：{页号:{L:readLines结果,it:文字}}
 export function assemble(P,X){const pg=t=>P.find(p=>p.bb===t),Q=t=>{const p=pg(t);return p&&X[p.n]},ref=t=>{const b=[1e9,1e9,-1e9,-1e9];let n=0;for(const s of Q(t).L.S)if(is(s,GRY,.72)&&s[1]<1070){n++;b[0]=Math.min(b[0],s[0],s[2]);b[1]=Math.min(b[1],s[1],s[3]);b[2]=Math.max(b[2],s[0],s[2]);b[3]=Math.max(b[3],s[1],s[3])}return{b,n}};
- const tag=(t,l)=>{const p=pg(t);p.labels=(p.labels||[]).filter(q=>!/^[WR]\d/.test(q[0])).concat(l.map(([n,i])=>[n,Math.round(i.x),Math.round(i.y),Math.round(i.w),Math.round(i.h),i.vt?1:0]))};
+ const tag=(t,l)=>{const p=pg(t);p.labels=(p.labels||[]).filter(q=>!/^[WRH]\d/.test(q[0])).concat(l.map(([n,i])=>[n,Math.round(i.x),Math.round(i.y),Math.round(i.w),Math.round(i.h),i.vt?1:0]))};
  // 比例：尺寸数字除以两头斜短线的距离，取中位数
  const scale=t=>{const{L,it}=Q(t),tk=[];for(const s of L.S)if(s[4]===RED&&s[5]<.6){const dx=Math.abs(s[0]-s[2]),dy=Math.abs(s[1]-s[3]);if(dx>1&&dy>1&&Math.abs(dx-dy)<1&&dx<9)tk.push([(s[0]+s[2])/2,(s[1]+s[3])/2])}
   const r=[];for(const i of it){const v=+k(i);if(!/^\d{3,5}$/.test(k(i))||v<300)continue;const a=i.vt?1:0,c=i.vt?i.y-i.h/2:i.x+i.w/2,e=i.vt?i.x+i.w/2:i.y-i.h/2,T=tk.filter(q=>Math.abs(q[1-a]-e)<i[i.vt?'w':'h']*1.9).map(q=>q[a]),u=T.filter(q=>q<c),w=T.filter(q=>q>c);if(!u.length||!w.length)continue;const p=Math.max(...u),q=Math.min(...w);if(Math.abs((p+q)/2-c)<3)r.push(v/(q-p))}
@@ -37,6 +37,8 @@ export function assemble(P,X){const pg=t=>P.find(p=>p.bb===t),Q=t=>{const p=pg(t
  const nums=wt==='beam'?it('beam').filter(i=>/^[1-9]\d?$|^1\d\d$/.test(k(i))&&!i.bad&&i.y<1070):[],n90=nums.filter(i=>k(i)==='90').length,sz=nums.length?med(nums.map(i=>i.vt?i.w:i.h)):0,cand=[];
  for(const i of nums){if(Math.abs((i.vt?i.w:i.h)/sz-1)>.2||(n90>1&&k(i)==='90'))continue;const x=i.x+i.w/2,y=i.y-i.h/2;for(const w of keep){if(w.q==='B')continue;const along=w.o?y:x,ac=w.o?x:y,d=Math.max(0,w.c0-ac,ac-w.c1),e=Math.max(0,w.a-along,along-w.b);if(d<mm(420)&&e<mm(60)&&(!!i.vt===!!w.o||i.vt===undefined||w.b-w.a<mm(700)))cand.push({i,w,d:d+e+Math.abs(along-(w.a+w.b)/2)*.05+(!!i.vt===!!w.o?0:mm(150))})}}
  cand.sort((a,b)=>a.d-b.d);const lab=[];for(const c of cand)if(!c.w.n&&!c.i.used&&!lab.some(l=>l[0]==='W'+ +k(c.i))){c.w.n='W'+ +k(c.i);c.i.used=1;lab.push([c.w.n,c.i])}
+ // 房子范围内有号、但没配上墙的，列出来
+ const bx=keep.reduce((b,w)=>{const r=w.o?[w.c0,w.a,w.c1,w.b]:[w.a,w.c0,w.b,w.c1];return[Math.min(b[0],r[0]),Math.min(b[1],r[1]),Math.max(b[2],r[2]),Math.max(b[3],r[3])]},[1e9,1e9,-1e9,-1e9]),mw=!keep.some(w=>w.q!=='B')?[]:nums.filter(i=>!i.used&&Math.abs((i.vt?i.w:i.h)/sz-1)<.2&&!(n90>1&&k(i)==='90')&&i.x>bx[0]-mm(300)&&i.x<bx[2]+mm(300)&&i.y>bx[1]-mm(300)&&i.y<bx[3]+mm(300)&&!lab.some(l=>l[0]==='W'+ +k(i))),missW=[...new Set(mw.map(i=>'W'+ +k(i)))];
  for(const w of keep){const[p,q]=w.o?[F.f(w.c0,w.a),F.f(w.c1,w.b)]:[F.f(w.a,w.c0),F.f(w.b,w.c1)];add(w.n||(w.q==='B'?'砖墙 Brick':'墙 Wall'),w.q==='B'?'brick':'wall',box([p[0],0,p[1]],[q[0],w.h,q[1]]),{lb:w.q==='L'?1:w.q==='N'?0:-1,hp:w.q==='L'?hL&&hp:w.q==='N'?hN&&hp:0,pg:pg(wt).n})}
  // 梁：先读表，再按长度去找灰色双线
  const tab={};if(pg('beam')){const I=it('beam');for(const b of I.filter(i=>/^B\d{3}$/.test(k(i))&&i.x>560&&i.y<220)){const row=I.filter(j=>Math.abs(j.y-b.y)<3&&j.x>b.x+b.w).sort((a,c)=>a.x-c.x),nn=row.filter(j=>/^\d{3,5}$/.test(k(j))&&j.x>715);if(nn.length>1)tab[k(b)]={off:+k(nn[0]),len:+k(nn[1]),desc:row.filter(j=>j.x<725&&j!==nn[0]).map(j=>j.s.replace(/ (\d)$/,'.$1')).join(' ').trim()}}
@@ -58,8 +60,26 @@ export function assemble(P,X){const pg=t=>P.find(p=>p.bb===t),Q=t=>{const p=pg(t
  if(pg('rafter')){const f=fr.rafter,L=Q('rafter').L.S.filter(s=>ORG.includes(s[4])&&s[5]>1.2&&s[1]<1070).map(s=>s.slice(0,4)),G=[];
   for(const s of L){const l=Math.hypot(s[2]-s[0],s[3]-s[1]);if(l<.3)continue;let a=Math.atan2(s[3]-s[1],s[2]-s[0]);if(a<0)a+=Math.PI;if(a>Math.PI-.01)a-=Math.PI;const n=[-Math.sin(a),Math.cos(a)],u=[Math.cos(a),Math.sin(a)],c=n[0]*s[0]+n[1]*s[1],p=[u[0]*s[0]+u[1]*s[1],u[0]*s[2]+u[1]*s[3]].sort((x,y)=>x-y);let g=G.find(g=>Math.abs(g.a-a)<(l<3?.12:.03)&&Math.abs(g.n[0]*s[0]+g.n[1]*s[1]-g.c)<1.3&&p[0]<g.p[1]+2.5&&p[1]>g.p[0]-2.5);if(g){g.p=[Math.min(g.p[0],p[0]),Math.max(g.p[1],p[1])];if(l>g.l){g.l=l}}else if(l>4)G.push({a,n,u,c,p,l})}
   const R=G.filter(g=>(g.p[1]-g.p[0])*f.m>350).sort((a,b)=>b.p[1]-b.p[0]-a.p[1]+a.p[0]),ok=[];for(const g of R){const e=g.p.map(t=>[g.u[0]*t+g.n[0]*g.c,g.u[1]*t+g.n[1]*g.c]);if(!ok.some(q=>Math.abs(q.g.a-g.a)<.04&&Math.abs(q.g.n[0]*e[0][0]+q.g.n[1]*e[0][1]-q.g.c)*f.m<110&&Math.min(q.g.p[1],g.p[1])-Math.max(q.g.p[0],g.p[0])>(g.p[1]-g.p[0])*.6))ok.push({g,e})}
-  const lb=it('rafter').filter(i=>/^\d{3}$/.test(k(i))&&i.y<1070),cd=[],rl=[];for(const i of lb)for(const o of ok)for(const z of o.e){const d=Math.hypot(z[0]-i.x-i.w/2,z[1]-i.y+i.h/2)*f.m;if(d<700)cd.push({i,o,d})}cd.sort((a,b)=>a.d-b.d);for(const c of cd)if(!c.o.n&&!c.i.used){c.o.n='R'+k(c.i);c.i.used=1;rl.push([c.o.n,c.i])}
-  for(const o of ok)add(o.n||'斜椽 Rafter','rafter',bar(f.f(...o.e[0]),f.f(...o.e[1]),45,H+100,H+190),{pg:pg('rafter').n});tag('rafter',rl)}
+  // 斜脊只配斜着写的100、101这种号，短椽只配横竖写的号，免得串
+  const dia=o=>Math.min(Math.abs(Math.sin(o.g.a)),Math.abs(Math.cos(o.g.a)))>.2,mx=i=>[i.x+i.w/2,i.y-i.h/2],near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])*f.m,rl=[],hips=ok.filter(dia),jk=ok.filter(o=>!dia(o));
+  const give=(L,O,max,set)=>{const cd=[];for(const i of L)for(const o of O)for(const z of o.e){const d=near(z,mx(i));if(d<max)cd.push({i,o,d})}cd.sort((a,b)=>a.d-b.d);for(const c of cd)if(!c.i.used&&set(c.o,c.i))c.i.used=1};
+  give(it('rafter').filter(i=>/^\d{3}$/.test(k(i))&&!i.bad&&i.y<1070),jk,700,(o,i)=>o.no?0:(o.no=k(i),o.li=[i],1));
+  give(Q('rafter').dg||[],hips,900,(o,i)=>{o.li=o.li||[];if(o.li.length>1||o.li.some(q=>q.s===i.s))return 0;o.li.push(i);o.no=o.li.map(q=>q.s).sort().join('/');return 1});
+  // 分组：短椽的一头搭在斜脊上，斜脊两两在顶上碰头，连成一片的是一组，再配最近的红字Hip 00n
+  // 先把在顶上碰头的斜脊连成一组，配红字；短椽再看搭在哪组的斜脊上。两头搭在不同组的，用“同组不重号”排除，排除不了就空着
+  const on=(p,o)=>{const t=o.g.u[0]*p[0]+o.g.u[1]*p[1];return Math.abs(o.g.n[0]*p[0]+o.g.n[1]*p[1]-o.g.c)*f.m<110&&t>o.g.p[0]+150/f.m&&t<o.g.p[1]-150/f.m},G2=[];
+  // 离得最近的先连；连上会出现重号的不连，那是另一组
+  {const gp=new Map(hips.map(o=>[o,[o]])),E=[];hips.forEach((a,i)=>hips.forEach((b,j)=>{if(j>i)E.push({a,b,d:Math.min(...a.e.flatMap(p=>b.e.map(q=>near(p,q))))})}));E.sort((x,y)=>x.d-y.d);
+   for(const e of E){if(e.d>160)break;const A=gp.get(e.a),B=gp.get(e.b);if(A===B||A.some(p=>p.no&&B.some(q=>q.no===p.no)))continue;const n=[...A,...B];for(const o of n)gp.set(o,n)}G2.push(...new Set(gp.values()))}
+  // 组号和组一一配，总距离最小的那种配法。第二好的配法差不多时说明分不清，那几组不写
+  const hl=Q('rafter').hip||[],D=hl.map(h=>G2.map(g=>Math.min(...g.map(o=>{const c=[h.x,h.y-h.h/2],t=Math.max(o.g.p[0],Math.min(o.g.p[1],o.g.u[0]*c[0]+o.g.u[1]*c[1]));return near([o.g.u[0]*t+o.g.n[0]*o.g.c,o.g.u[1]*t+o.g.n[1]*o.g.c],c)})))),pick=ban=>{let best={c:1e12,m:[]};const go=(i,c,u,m)=>{if(c>=best.c)return;if(i===hl.length){best={c,m:[...m]};return}for(let g=0;g<G2.length;g++)if(!u.has(g)&&!(ban&&ban[0]===i&&ban[1]===g)){u.add(g);m.push(g);go(i+1,c+D[i][g],u,m);m.pop();u.delete(g)}m.push(-1);go(i+1,c+9000,u,m);m.pop()};go(0,0,new Set(),[]);return best};
+  if(hl.length&&hl.length<9&&G2.length<12){const b=pick();b.m.forEach((g,i)=>{if(g<0)return;const s=pick([i,g]);if(s.c-b.c<900)return;G2[g].h='H'+hl[i].s;hl[i].used=1})}
+  const at=jk.map(o=>({o,g:G2.filter(g=>g.h&&!g.dup&&g.some(h=>o.e.some(a=>on(a,h))))}));for(const g of G2)if(g.h&&!g.dup)for(const o of g)o.h=g.h;
+  for(const a of at)if(a.g.length===1)a.o.h=a.g[0].h;for(const a of at)if(a.g.length>1){const r=a.g.filter(g=>!at.some(b=>b.o.h===g.h&&b.o.no===a.o.no));if(r.length===1)a.o.h=r[0].h}
+  // 同组还有重号，说明分错了，这几根都不写组
+  for(const g of G2){const l=jk.filter(o=>o.h===g.h&&g.h&&o.no),c={};for(const o of l)c[o.no]=(c[o.no]||0)+1;for(const o of l)if(c[o.no]>1)o.h=''}
+  miss.H=hl.filter(h=>!h.used).map(h=>'H'+h.s);
+  for(const o of ok){o.n=o.no?(o.h?o.h+'-':'R')+o.no:o.h?o.h+(dia(o)?' 斜脊 Hip':' 斜椽 Rafter'):dia(o)?'斜脊 Hip':'斜椽 Rafter';if(o.no)for(const i of o.li)rl.push([o.n,i]);add(o.n,'rafter',bar(f.f(...o.e[0]),f.f(...o.e[1]),45,H+100,H+190),{pg:pg('rafter').n,hip:dia(o)?1:0,hg:o.h||'',no:o.no||''})}tag('rafter',rl)}
  // 墙号在图上只是两位数字，补成W开头，方便找
- if(pg('beam'))tag('beam',lab);
- return{members:mem,project:'',app:'',src:'backbone',q:{scale:sc,hL,hN,hp,missT:miss.T,unW:keep.filter(w=>!w.n&&w.q!=='B').length,nW:keep.filter(w=>w.q!=='B').length,tab:Object.keys(tab).filter(n=>!mem.some(m=>m.n===n)),pages:Object.fromEntries(has.map(t=>[t,pg(t).n]))}}}
+ if(pg('beam'))tag('beam',lab.concat(mw.map(i=>['W'+ +k(i),i])));
+ return{members:mem,project:'',app:'',src:'backbone',q:{scale:sc,hL,hN,hp,missT:miss.T,unW:keep.filter(w=>!w.n&&w.q!=='B').length,missW,missH:miss.H||[],noH:mem.filter(m=>m.k==='rafter'&&!m.x.hg).length,noR:mem.filter(m=>m.k==='rafter'&&!m.x.no).length,nW:keep.filter(w=>w.q!=='B').length,tab:Object.keys(tab).filter(n=>!mem.some(m=>m.n===n)),pages:Object.fromEntries(has.map(t=>[t,pg(t).n]))}}}

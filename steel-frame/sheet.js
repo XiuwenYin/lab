@@ -1,6 +1,6 @@
 // 图纸查看：直接用PDF重画眼前这一块，放多大都是矢量清晰度
 const $=i=>document.getElementById(i);
-export function sheet(L,onMark){let pdf=null,plan=[],pg=1,vp=null,s=1,x=0,y=0,task=null,tm=0,drawn=null,mark='',seq=0;
+export function sheet(L,onMark,in3d,to3d){let pdf=null,plan=[],pg=1,vp=null,s=1,x=0,y=0,task=null,tm=0,drawn=null,mark='',seq=0;
  const box=$('sbox'),cv=$('scv'),fit=()=>Math.min(box.clientWidth/vp.width,box.clientHeight/vp.height),dpr=()=>Math.min(window.devicePixelRatio||1,3);
  const info=()=>plan[pg-1]||{},clamp=()=>{const W=vp.width*s,H=vp.height*s,w=box.clientWidth,h=box.clientHeight;x=W<w?(w-W)/2:Math.min(0,Math.max(w-W,x));y=H<h?(h-H)/2:Math.min(0,Math.max(h-H,y))};
  const show=()=>{if(!drawn)return;const k=s/drawn.s;cv.style.transform=`translate(${x-drawn.x*k}px,${y-drawn.y*k}px) scale(${k})`;clearTimeout(tm);tm=setTimeout(paint,110)};
@@ -15,7 +15,7 @@ export function sheet(L,onMark){let pdf=null,plan=[],pg=1,vp=null,s=1,x=0,y=0,ta
  const find=v=>{if(/^\d+$/.test(v)){for(const p of plan){const l=(p.labels||[]).find(l=>l[0]==='W'+ +v);if(l){go(p.n,l[0]);return true}}for(const p of plan)if((p.labels||[]).some(l=>/^[HR]\d/.test(l[0])&&l[0].replace(/^H\d+-|^R(?=\d)/,'').split('/').includes(v))){go(p.n,'*'+v);return true}return false}
   if(/^H\d+$/.test(v))for(const p of plan){const l=(p.labels||[]).find(l=>l[0].startsWith(v+'-'));if(l){go(p.n,l[0]);return true}}
   const n=v.replace(/^([A-Z]+)0*(\d+)$/i,'$1$2'),k=l=>l.replace(/^([A-Za-z]+)0*(\d+)$/,'$1$2').toUpperCase()===n.toUpperCase();for(const p of plan){const l=(p.labels||[]).find(l=>k(l[0]));if(l){go(p.n,l[0]);return true}}return false};
- const title=()=>{const i=info();$('snum').value=pg;$('sof').textContent='/ '+pdf.numPages;$('sname').textContent=i.mark||mark.replace('*','')||''};
+ const title=()=>{const i=info();$('snum').value=pg;$('sof').textContent='/ '+pdf.numPages;const n=i.mark||mark.replace('*','')||'';$('sname').textContent=n;$('s3').hidden=!(n&&in3d(n))};
  const zoom=(k,cx=box.clientWidth/2,cy=box.clientHeight/2)=>{const n=Math.max(fit()*.9,Math.min(40,s*k));x=cx-(cx-x)*n/s;y=cy-(cy-y)*n/s;s=n;clamp();show()};
  // 手势：一指拖，两指放大，双击放大，单击编号跳到那一页
  const P=new Map();let g=null,dn=null,last=0;const rel=e=>{const b=box.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
@@ -26,6 +26,7 @@ export function sheet(L,onMark){let pdf=null,plan=[],pg=1,vp=null,s=1,x=0,y=0,ta
  for(const t of['pointerup','pointercancel','lostpointercapture'])box.addEventListener(t,end);
  box.addEventListener('wheel',e=>{e.preventDefault();const[a,b]=rel(e);zoom(Math.exp(-e.deltaY*.002),a,b)},{passive:false});
  $('sbar').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k==='x')$('sheet').close();else if(k==='+')zoom(1.6);else if(k==='-')zoom(1/1.6);else if(k)go(pg+ +k)});
+ $('s3').addEventListener('click',()=>{const n=$('sname').textContent;$('sheet').close();to3d(n)});
  $('snum').addEventListener('change',e=>{const v=e.target.value.trim().toUpperCase().replace(/^TR/,'Tr').replace(/\s/g,''),q=plan.find(p=>p.mark===v);q?go(q.n):+v?go(+v):find(v)||title()});$('snum').addEventListener('focus',e=>e.target.select());
  new ResizeObserver(()=>{if($('sheet').open&&vp){s=Math.max(s,fit()*.9);clamp();drawn=null;paint()}}).observe(box);
  $('sheet').addEventListener('close',()=>{seq++;task?.cancel()});
